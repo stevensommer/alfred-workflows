@@ -1,0 +1,238 @@
+#!/usr/bin/osascript -l JavaScript
+// Brand editor window: one script, one command per event (see ../ui.json).
+//   ui load                                          window opened: fill it from the brand being edited
+//   ui preview  <hex>                                colour swatch next to the hex field
+//   ui add      <name> <hex> <group>                 add (or re-add) a colour to the list
+//   ui edit     <uid>                                move a colour back into the fields
+//   ui remove   <uid>                                drop a colour from the list
+//   ui import   <json> <brand name>                  add the colours in pasted JSON to the list
+//   ui save     <brand name> <name> <hex> <group>    write the brand file and close
+//   ui delete                                        move the brand file to the Bin and close
+// State lives in two UI variables, passed in as environment:
+//   colours  JSON array of {name, hex, group}      brand_id  file name of the brand being edited ("" = new)
+// Each command prints one JSON action on stdout, which Alfred applies to the window.
+ObjC.import('Foundation');
+
+const env = ObjC.deepUnwrap($.NSProcessInfo.processInfo.environment);
+const fm = $.NSFileManager.defaultManager;
+const dataDir = env.alfred_workflow_data
+  || (ObjC.unwrap($.NSHomeDirectory()) + '/Library/Application Support/Alfred/Workflow Data/brand-colours.sommer.co');
+const brandsDir = dataDir + '/brands';
+
+function readText(p) { return ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(p), $.NSUTF8StringEncoding, null)); }
+function exists(p) { return fm.fileExistsAtPath($(p)); }
+function list(dir) {
+  const items = fm.contentsOfDirectoryAtPathError($(dir), null);
+  return items.js ? items.js.map(function (x) { return ObjC.unwrap(x); }).sort() : [];
+}
+function brandFiles() { return list(brandsDir).filter(function (f) { return /\.json$/i.test(f) && !/^[_.]/.test(f); }); }
+
+function cleanArg(v) { v = v == null ? '' : String(v).trim(); return v === '<null>' ? '' : v; }
+
+function normaliseHex(v) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(cleanArg(v));
+  if (!m) return null;
+  let h = m[1].toLowerCase();
+  if (h.length === 3) h = h.replace(/(.)/g, '$1$1');
+  return '#' + h;
+}
+
+function currentColours() {
+  try { const c = JSON.parse(env.colours || '[]'); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+}
+
+// Rows for the colour list.
+function rows(colours) {
+  return colours.map(function (c, i) {
+    return {
+      uid: String(i),
+      'rchip.background': c.hex,
+      'rname.text': c.name,
+      'rsub.text': [c.hex.toUpperCase(), c.group].filter(Boolean).join('  ·  ')
+    };
+  });
+}
+
+function status(text, bad) {
+  return { text: text, colour: bad ? 'systemRedColor' : 'secondaryLabelColor' };
+}
+
+// Colour list + cleared fields, shared by add / edit / remove / load.
+function listUpdate(colours) {
+  return { list: { data: { src: rows(colours) } } };
+}
+const clearedFields = {
+  cname: { text: '' }, chex: { text: '' }, cgroup: { text: '' }, preview: { background: null }
+};
+
+// Alfred wants updates as {update: {ids: {<component id>: {props}}}}.
+function reply(action) {
+  if (action.update) action.update = { ids: action.update };
+  return JSON.stringify(action);
+}
+
+function merge(a, b) { Object.keys(b).forEach(function (k) { a[k] = b[k]; }); return a; }
+
+// Validate the three colour fields. Returns {colour} or {error}.
+function readColour(name, hex, group) {
+  name = cleanArg(name); group = cleanArg(group);
+  const h = normaliseHex(hex);
+  if (!name) return { error: 'Give the colour a name.' };
+  if (!h) return { error: 'Enter the hex value as #aabbcc (or #abc).' };
+  return { colour: { name: name, hex: h, group: group } };
+}
+
+// Pull {name, colours} out of pasted JSON. Accepts a brand file ({name, colours: [...]}),
+// a bare array of colours, or a plain {"Colour name": "#hex"} map (also as the colours value).
+function parsePasted(text) {
+  text = cleanArg(text).replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
+  if (!text) return { error: 'Paste some JSON first.' };
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return { error: 'That is not valid JSON: ' + String(e.message || e) }; }
+
+  let brandName = '', list = data;
+  if (data && !Array.isArray(data) && typeof data === 'object') {
+    brandName = data.name ? String(data.name) : '';
+    list = data.colours || data.colors;
+    if (list === undefined) list = data;
+  }
+  if (list && !Array.isArray(list) && typeof list === 'object') {
+    list = Object.keys(list).filter(function (k) { return typeof list[k] === 'string'; })
+      .map(function (k) { return { name: k, hex: list[k] }; });
+  }
+  if (!Array.isArray(list)) return { error: 'Expected {"name": …, "colours": [{"name": …, "hex": …}]}.' };
+
+  const colours = [];
+  let skipped = 0;
+  list.forEach(function (c) {
+    const o = c && typeof c === 'object' ? c : {};
+    const name = cleanArg(o.name || o.title || o.label);
+    const hex = normaliseHex(o.hex || o.value || o.colour || o.color);
+    if (name && hex) colours.push({ name: name, hex: hex, group: cleanArg(o.group) });
+    else skipped++;
+  });
+  if (colours.length === 0) return { error: 'No colours found: each needs a name and a hex value like #aabbcc.' };
+  return { name: brandName, colours: colours, skipped: skipped };
+}
+
+function slug(name) {
+  const s = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s || 'brand';
+}
+
+function run(argv) {
+  const cmd = argv[0];
+  const colours = currentColours();
+
+  if (cmd === 'load') {
+    const id = cleanArg(env.brand_id);
+    const existing = brandFiles();
+    let name = '', loaded = [];
+    if (id && exists(brandsDir + '/' + id + '.json')) {
+      try {
+        const b = JSON.parse(readText(brandsDir + '/' + id + '.json'));
+        name = String(b.name || id);
+        (b.colours || []).forEach(function (c) {
+          const h = normaliseHex(c.hex);
+          if (h && c.name) loaded.push({ name: String(c.name), hex: h, group: c.group ? String(c.group) : '' });
+        });
+      } catch (e) { /* unreadable file: start from an empty list, name field stays blank */ }
+    }
+    const editing = !!name;
+    const first = !editing && existing.length === 0;
+    return reply({
+      variables: { colours: loaded, brand_id: editing ? id : '' },
+      update: merge({
+        heading: { text: editing ? 'Edit ' + name : (first ? 'Set up your first brand' : 'Add a brand') },
+        intro: { text: first
+          ? 'Brand Colours has no colours yet. Name your brand, then add each colour with its hex value, or paste JSON you already have.'
+          : 'Name the brand, then add each colour with its hex value.' },
+        brand_name: { text: name },
+        deletebrand: { hidden: !editing }
+      }, listUpdate(loaded))
+    });
+  }
+
+  if (cmd === 'preview') {
+    const h = normaliseHex(argv[1]);
+    return reply({ update: { preview: { background: h } } });
+  }
+
+  if (cmd === 'add') {
+    const r = readColour(argv[1], argv[2], argv[3]);
+    if (r.error) return reply({ update: { status: status(r.error, true) } });
+    colours.push(r.colour);
+    return reply({
+      variables: { colours: colours },
+      update: merge(merge({ status: status('Added ' + r.colour.name + '.', false) }, listUpdate(colours)), clearedFields)
+    });
+  }
+
+  if (cmd === 'edit' || cmd === 'remove') {
+    const i = parseInt(cleanArg(argv[1]), 10);
+    if (isNaN(i) || i < 0 || i >= colours.length) {
+      return reply({ update: { status: status('Select a colour in the list first.', true) } });
+    }
+    const c = colours.splice(i, 1)[0];
+    const update = merge({ status: status(cmd === 'edit' ? 'Editing ' + c.name + '. Press Return to put it back.' : 'Removed ' + c.name + '.', false) }, listUpdate(colours));
+    if (cmd === 'edit') {
+      merge(update, { cname: { text: c.name }, chex: { text: c.hex }, cgroup: { text: c.group }, preview: { background: c.hex } });
+    }
+    return reply({ variables: { colours: colours }, update: update });
+  }
+
+  if (cmd === 'import') {
+    const r = parsePasted(argv[1]);
+    if (r.error) return reply({ update: { importstatus: status(r.error, true) } });
+    r.colours.forEach(function (c) {
+      const at = colours.findIndex(function (x) { return x.name.toLowerCase() === c.name.toLowerCase(); });
+      if (at >= 0) colours[at] = c; else colours.push(c);
+    });
+    const n = r.colours.length;
+    const msg = 'Imported ' + n + (n === 1 ? ' colour' : ' colours') + (r.skipped ? ' (' + r.skipped + ' skipped: needs a name and a hex)' : '') + '.';
+    const update = merge({ status: status(msg, false) }, listUpdate(colours));
+    if (r.name && !cleanArg(argv[2])) update.brand_name = { text: r.name };
+    return reply({ variables: { colours: colours }, update: update, sheet: { close: 'import' } });
+  }
+
+  if (cmd === 'save') {
+    const brandName = cleanArg(argv[1]);
+    const final = colours.slice();
+    // A colour typed but not yet added still counts.
+    if (cleanArg(argv[2]) || cleanArg(argv[3])) {
+      const r = readColour(argv[2], argv[3], argv[4]);
+      if (r.error) return reply({ update: { status: status(r.error.replace(/\.$/, '') + ', or clear the colour fields to skip it.', true) } });
+      final.push(r.colour);
+    }
+    if (!brandName) return reply({ update: { status: status('Give the brand a name.', true) } });
+    if (final.length === 0) return reply({ update: { status: status('Add at least one colour.', true) } });
+
+    let id = cleanArg(env.brand_id);
+    if (!id) {
+      const base = slug(brandName);
+      id = base;
+      for (let n = 2; exists(brandsDir + '/' + id + '.json'); n++) id = base + '-' + n;
+    }
+    fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError($(brandsDir), true, $(), null);
+    const body = JSON.stringify({ name: brandName, colours: final.map(function (c) {
+      const o = { name: c.name, hex: c.hex };
+      if (c.group) o.group = c.group;
+      return o;
+    }) }, null, 2) + '\n';
+    const ok = $(body).writeToFileAtomicallyEncodingError($(brandsDir + '/' + id + '.json'), true, $.NSUTF8StringEncoding, null);
+    if (!ok) return reply({ update: { status: status('Could not save to ' + brandsDir, true) } });
+    return reply({
+      notification: { post: { uid: 'brand-saved', title: 'Brand Colours', text: 'Saved ' + brandName + ' (' + final.length + (final.length === 1 ? ' colour' : ' colours') + ')' } },
+      finish: {}
+    });
+  }
+
+  if (cmd === 'delete') {
+    const id = cleanArg(env.brand_id);
+    const p = brandsDir + '/' + id + '.json';
+    if (id && exists(p)) fm.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(p), null, null);
+    return reply({ finish: {} });
+  }
+
+  return reply({ update: { status: status('Unknown command: ' + cmd, true) } });
+}
