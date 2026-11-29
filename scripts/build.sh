@@ -18,6 +18,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 out_dir="${OUT_DIR:-$root/dist}"
 mkdir -p "$out_dir"
+# Absolute, because the zip below runs from inside each workflow folder.
+out_dir="$(cd "$out_dir" && pwd)"
 
 if [ "$#" -gt 0 ]; then
   dirs=()

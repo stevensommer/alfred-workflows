@@ -31,6 +31,8 @@ with open(sys.argv[1], "rb") as f:
     d = plistlib.load(f)
 if sys.argv[2] not in d:
     sys.exit("plist has no key: " + sys.argv[2])
-print(d[sys.argv[2]])' "$1" "$2"
+v = d[sys.argv[2]]
+# plutil prints booleans as true/false; match it
+print(str(v).lower() if isinstance(v, bool) else v)' "$1" "$2"
   fi
 }

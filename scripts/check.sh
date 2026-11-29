@@ -34,6 +34,7 @@ seen_bundleids=""
 count=0
 
 for dir in "$root"/workflows/*/; do
+  [ -d "$dir" ] || continue # an empty workflows/ leaves the glob unexpanded
   dir="${dir%/}"
   folder="$(basename "$dir")"
   plist="$dir/info.plist"
@@ -87,9 +88,13 @@ while IFS= read -r name; do
     continue
   fi
   mkdir -p "$tmp/committed/$name" "$tmp/rebuilt/$name"
-  unzip -q "$root/dist/$bundle" -d "$tmp/committed/$name"
+  unzip -q "$root/dist/$bundle" -d "$tmp/committed/$name" 2>/dev/null || { fail "dist/$bundle is not a valid zip; run scripts/build.sh"; continue; }
   unzip -q "$tmp/fresh/$bundle" -d "$tmp/rebuilt/$name"
-  if ! diff -r "$tmp/committed/$name" "$tmp/rebuilt/$name" >"$tmp/diff.txt" 2>&1; then
+  # diff -r ignores file modes, so compare the set of executable files as well.
+  (cd "$tmp/committed/$name" && find . -type f -perm -u+x | sort) >"$tmp/modes-committed.txt"
+  (cd "$tmp/rebuilt/$name" && find . -type f -perm -u+x | sort) >"$tmp/modes-rebuilt.txt"
+  if ! diff -r "$tmp/committed/$name" "$tmp/rebuilt/$name" >"$tmp/diff.txt" 2>&1 ||
+    ! diff "$tmp/modes-committed.txt" "$tmp/modes-rebuilt.txt" >>"$tmp/diff.txt" 2>&1; then
     fail "dist/$bundle is out of date with its source; run scripts/build.sh"
     sed 's/^/    /' "$tmp/diff.txt" | head -20 >&2
   fi
