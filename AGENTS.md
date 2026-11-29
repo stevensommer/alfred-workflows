@@ -9,6 +9,9 @@ Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skil
 - `workflows/<name>/`: unpacked workflow source (`info.plist`, `icon.png`, `scripts/`, any `.alfredui` bundles). This is the source of truth; edit here.
 - `dist/`: built `.alfredworkflow` files, committed. Regenerate with `scripts/build.sh [name]` after any change to a workflow.
 - `lib/update.sh`: shared GitHub Releases updater. Each workflow symlinks it at `scripts/update.sh` (the build dereferences it) and sets `UPDATE_REPO` / `UPDATE_TAG_PREFIX` before calling `update.sh check`.
+- `lib/plist.sh`: `plist_get` / `plist_lint` helpers that use `plutil` on macOS and python3's `plistlib` elsewhere. Use these instead of calling `plutil` directly in anything CI runs.
+- `scripts/check.sh`: repo consistency checks (plists, versions, unique bundle IDs, updater symlink, `dist/` matching a fresh build). Run it before pushing.
+- `.github/workflows/ci.yml`: on PRs and pushes to `main`, runs `scripts/check.sh`, ShellCheck (config in `.shellcheckrc`) and actionlint.
 - `.github/workflows/release.yml`: builds and publishes a release when a `<folder>-v<version>` tag is pushed.
 - Keep script logic in `scripts/*.sh` (or similar) files, not inlined in `info.plist`.
 
@@ -28,9 +31,18 @@ Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skil
    - In the Script Filter script, before building the JSON, export `UPDATE_REPO="stevensommer/alfred-workflows"` and `UPDATE_TAG_PREFIX="<name>-v"`, run `"$(dirname "$0")/update.sh" check`, and when it prints `<version>\t<url>` emit an update row as the first item. Copy the block from `workflows/utc-now/scripts/utc.sh` (title "Update available: …", `arg` = the URL, `"variables": { "kind": "update" }`, `mods.cmd.valid` false). Also set top-level `"variables": { "kind": "<your normal kind>" }` in the JSON so ordinary rows route correctly.
    - In `info.plist`, connect the Script Filter's Return output to a **Conditional** (`alfred.workflow.utility.conditional`) testing `{var:kind}` (match mode 0, "is equal to"): `update` goes to a **Run Script** (`alfred.workflow.action.script`, `scriptargtype` 1) running `/bin/bash ./scripts/update.sh install "$1"`, and every other kind goes to the workflow's normal action. Copy the Conditional, the Run Script and the `sourceoutputuid` connections from `utc-now`, and give new objects new UUIDs.
    - Modifier connections (e.g. Cmd+Return) can stay wired straight from the Script Filter. Set `valid: false` on the update row's mods so they do nothing for it.
-5. **Build and check:** `scripts/build.sh <name>` (this also runs `plutil -lint`), then import `dist/<name>.alfredworkflow` into Alfred to try it. The update row cannot appear until a newer release exists; test it using the steps under "Update check cache".
+5. **Build and check:** `scripts/build.sh <name>` (this also lints `info.plist`), run `scripts/check.sh`, then import `dist/<name>.alfredworkflow` into Alfred to try it. The update row cannot appear until a newer release exists; test it using the steps under "Update check cache".
 6. **Register:** add a row to the workflow table in the root `README.md` (name, keyword, one-line description), commit `workflows/<name>/` and `dist/`, push.
 7. **First release:** follow "Releasing a workflow" below. The first tag is `<name>-v1.0.0`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every PR and every push to `main`, and fails if `scripts/check.sh`, ShellCheck or actionlint fail. The most common failure is a stale `dist/`: re-run `scripts/build.sh [name]` and commit the result.
+
+- **Keep CI on `ubuntu-latest`, in one job.** macOS runners use 10x the free-tier minutes, and every extra job rounds up to a whole billed minute. Don't add macOS-only tools (`plutil`, `sips`, ...) to anything CI runs; go through `lib/plist.sh` or a portable equivalent. To test the Linux code path on a Mac: `PLIST_BACKEND=python scripts/check.sh`.
+- `dist/` is compared by extracted contents, not bytes, because zip embeds timestamps and no two builds are byte-identical.
+- Scripts must pass ShellCheck. For variables Alfred provides at run time (e.g. `alfred_workflow_version`) add `# shellcheck disable=SC2154` with a short reason.
+- To run the same checks locally: `scripts/check.sh`, `shellcheck $(git ls-files '*.sh')` and `actionlint`.
 
 ## Releasing a workflow
 

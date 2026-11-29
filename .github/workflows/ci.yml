@@ -1,0 +1,44 @@
+name: CI
+
+# Everything runs on ubuntu-latest in ONE job: macOS runners cost 10x the minutes, and
+# each extra job rounds up to a whole billed minute. scripts/check.sh and scripts/build.sh
+# work on Linux because lib/plist.sh falls back to python3 when plutil is missing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Plists, versions, bundle IDs, updater symlink, and dist/ matching the sources.
+      - name: Repo checks
+        run: scripts/check.sh
+
+      # shellcheck is preinstalled on the runner image; options live in .shellcheckrc.
+      - name: ShellCheck
+        run: find lib scripts workflows -name '*.sh' -type f -print0 | xargs -0 shellcheck
+
+      # The release tarball is pinned by sha256 (from the release's checksums file), so a
+      # changed asset fails the build instead of running. Update both values to upgrade.
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
