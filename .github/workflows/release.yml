@@ -40,5 +40,10 @@ jobs:
         run: |
           . lib/plist.sh
           name="$(plist_get "workflows/${{ steps.tag.outputs.folder }}/info.plist" name)"
+          # Release notes = the workflow's README up to its "## Layout" section (that section is
+          # developer notes), followed by an install line.
+          notes="$RUNNER_TEMP/notes.md"
+          awk '/^## Layout/ { exit } { print }' "workflows/${{ steps.tag.outputs.folder }}/README.md" > "$notes"
+          printf '\n## Install\n\nDownload **%s** below and open it in Alfred. Once installed, new releases show up as an "Update available" row.\n' "${name// /.}.alfredworkflow" >> "$notes"
           gh release create "$GITHUB_REF_NAME" "dist/$name.alfredworkflow" \
-            --title "$name ${{ steps.tag.outputs.version }}" --generate-notes
+            --title "$name ${{ steps.tag.outputs.version }}" --notes-file "$notes"
