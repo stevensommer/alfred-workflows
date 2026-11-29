@@ -1,0 +1,9 @@
+{
+  "id": "acme",
+  "name": "Acme Corp",
+  "colours": [
+    { "name": "Acme Red", "hex": "#d62828", "group": "Primary" },
+    { "name": "Acme Navy", "hex": "#003049", "group": "Primary" },
+    { "name": "Sand", "hex": "#f7e8d0" }
+  ]
+}
