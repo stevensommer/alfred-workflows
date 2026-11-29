@@ -12,11 +12,36 @@ Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skil
 - `.github/workflows/release.yml`: builds and publishes a release when a `<folder>-v<version>` tag is pushed.
 - Keep script logic in `scripts/*.sh` (or similar) files, not inlined in `info.plist`.
 
+## Creating a new workflow
+
+`workflows/utc-now/` is the reference example; copy its structure.
+
+1. **Folder:** `workflows/<name>/`, lowercase with hyphens (e.g. `my-workflow`). The folder name is the release tag prefix (`<name>-v<version>`), so it must be stable; renaming it later breaks update checks for installed copies.
+2. **`info.plist`:**
+   - `bundleid`: unique and never changed afterwards (Alfred replaces an installed workflow with the same bundle ID on import; the updater's cache folder is named after it). Pattern: `<name>.sommer.co`.
+   - `name`: the display name. The built file is `dist/<name>.alfredworkflow`, and the release asset is named after it (GitHub turns spaces into dots).
+   - `version`: start at `1.0.0`.
+   - `createdby`, `description`, `readme`, `webaddress` as in `utc-now`.
+3. **Other files:** `icon.png`, `scripts/` for the logic (not inlined in the plist), and a `README.md` (excluded from the built bundle) for developer notes.
+4. **Update check:** every workflow gets the shared updater, wired as follows.
+   - `ln -s ../../../lib/update.sh workflows/<name>/scripts/update.sh`. The build dereferences the symlink, so the bundle contains a real file.
+   - In the Script Filter script, before building the JSON, export `UPDATE_REPO="stevensommer/alfred-workflows"` and `UPDATE_TAG_PREFIX="<name>-v"`, run `"$(dirname "$0")/update.sh" check`, and when it prints `<version>\t<url>` emit an update row as the first item. Copy the block from `workflows/utc-now/scripts/utc.sh` (title "Update available: …", `arg` = the URL, `"variables": { "kind": "update" }`, `mods.cmd.valid` false). Also set top-level `"variables": { "kind": "<your normal kind>" }` in the JSON so ordinary rows route correctly.
+   - In `info.plist`, connect the Script Filter's Return output to a **Conditional** (`alfred.workflow.utility.conditional`) testing `{var:kind}` (match mode 0, "is equal to"): `update` goes to a **Run Script** (`alfred.workflow.action.script`, `scriptargtype` 1) running `/bin/bash ./scripts/update.sh install "$1"`, and every other kind goes to the workflow's normal action. Copy the Conditional, the Run Script and the `sourceoutputuid` connections from `utc-now`, and give new objects new UUIDs.
+   - Modifier connections (e.g. Cmd+Return) can stay wired straight from the Script Filter. Set `valid: false` on the update row's mods so they do nothing for it.
+5. **Build and check:** `scripts/build.sh <name>` (this also runs `plutil -lint`), then import `dist/<name>.alfredworkflow` into Alfred to try it. The update row cannot appear until a newer release exists; test it using the steps under "Update check cache".
+6. **Register:** add a row to the workflow table in the root `README.md` (name, keyword, one-line description), commit `workflows/<name>/` and `dist/`, push.
+7. **First release:** follow "Releasing a workflow" below. The first tag is `<name>-v1.0.0`.
+
 ## Releasing a workflow
 
+Use this for the first release of a new workflow and for every later update.
+
 1. Bump `version` in `workflows/<name>/info.plist`, run `scripts/build.sh <name>`, commit and push.
-2. Run `scripts/release.sh <name>`. It tags `<name>-v<version>`, and the Action attaches the built `.alfredworkflow` to a GitHub release.
-3. Installed copies see the new release via their update row (checked at most once a day) and update through Alfred's import dialog.
+   - For a brand-new workflow, `version` is already `1.0.0`, so skip the bump.
+   - Use plain `X.Y.Z` versions (the updater compares with `sort -V` and skips pre-releases and drafts).
+2. Run `scripts/release.sh <name>`. It refuses unless the working tree is clean, HEAD is pushed and the tag doesn't exist yet, then asks `[y/N]` before tagging `<name>-v<version>` and pushing the tag. The Action (`.github/workflows/release.yml`) checks the tag version matches `info.plist`, rebuilds, and attaches the `.alfredworkflow` to a GitHub release.
+3. Watch the **Release workflow** run on GitHub (Actions tab) and confirm the release has the `.alfredworkflow` asset. If the run fails (e.g. tag/plist version mismatch), fix it, delete the tag locally and on GitHub (`git tag -d <tag>`, `git push origin :refs/tags/<tag>`), and release again.
+4. Installed copies see the new release via their update row (checked at most once a day) and update through Alfred's import dialog.
 
 Releases live in one repo; each workflow has its own tag prefix, so the updater must filter the release list by prefix (never `/releases/latest`).
 
