@@ -21,7 +21,7 @@ Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skil
 
 1. **Folder:** `workflows/<name>/`, lowercase with hyphens (e.g. `my-workflow`). The folder name is the release tag prefix (`<name>-v<version>`), so it must be stable; renaming it later breaks update checks for installed copies.
 2. **`info.plist`:**
-   - `bundleid`: unique and never changed afterwards (Alfred replaces an installed workflow with the same bundle ID on import; the updater's cache folder is named after it). Pattern: `<name>.sommer.co`.
+   - `bundleid`: unique and never changed afterwards (Alfred replaces an installed workflow with the same bundle ID on import; the updater's cache folder is named after it). Pattern for new workflows: reverse-DNS, `co.sommer.<name>` (e.g. `co.sommer.gstcalc`). `utc-now` (`utc-now.sommer.co`) and `brand-colours` (`brand-colours.sommer.co`) predate this and keep their IDs, because changing a shipped ID stops installed copies from updating.
    - `name`: the display name. The built file is `dist/<name>.alfredworkflow`, and the release asset is named after it (GitHub turns spaces into dots).
    - `version`: start at `1.0.0`.
    - `createdby`, `description`, `readme`, `webaddress` as in `utc-now`.
