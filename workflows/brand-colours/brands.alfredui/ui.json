@@ -1,0 +1,531 @@
+{
+  "bundleid": "brand-colours.sommer.co.editor",
+  "variablesconfig": {
+    "brand_id": {
+      "src": "args[0]",
+      "default": "",
+      "scriptenv": true
+    },
+    "colours": {
+      "default": [],
+      "scriptenv": true
+    }
+  },
+  "window": {
+    "id": "main",
+    "title": "Brand Colours",
+    "size": {
+      "width": 600,
+      "height": 660
+    },
+    "minsize": {
+      "width": 560,
+      "height": 560
+    },
+    "root": {
+      "type": "view",
+      "layout": "border",
+      "padding": 20,
+      "spacing": 14,
+      "shortcuts": [
+        {
+          "shortcut": "⎋",
+          "action": {
+            "type": "function",
+            "src": "main",
+            "args": "close"
+          }
+        }
+      ],
+      "events": [
+        {
+          "triggers": [
+            "preload"
+          ],
+          "action": {
+            "type": "script",
+            "src": "scripts/ui",
+            "args": [
+              "load"
+            ]
+          }
+        }
+      ],
+      "components": [
+        {
+          "type": "view",
+          "layout": "inline",
+          "direction": "vertical",
+          "spacing": 8,
+          "constraints": {
+            "region": "top"
+          },
+          "components": [
+            {
+              "id": "heading",
+              "type": "label",
+              "text": "Add a brand",
+              "font": {
+                "size": "extralarge",
+                "weight": "bold"
+              },
+              "constraints": {
+                "position": "left",
+                "stretch": "horizontal"
+              }
+            },
+            {
+              "id": "intro",
+              "type": "label",
+              "text": "Name the brand, then add each colour with its hex value.",
+              "colour": "secondaryLabelColor",
+              "linebreak": "wordwrap",
+              "selectable": false,
+              "constraints": {
+                "position": "left",
+                "stretch": "horizontal"
+              }
+            },
+            {
+              "id": "brand_name",
+              "type": "textfield",
+              "placeholder": "Brand name, e.g. Acme Corp",
+              "focus": true,
+              "constraints": {
+                "position": "left",
+                "stretch": "horizontal"
+              }
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "type": "dataview",
+          "cols": 1,
+          "spacing": 2,
+          "placeholder": "No colours yet. Add your first one below.",
+          "constraints": {
+            "region": "centre",
+            "size": {
+              "height": 140
+            }
+          },
+          "cell": {
+            "height": 44,
+            "init": {
+              "rrow.background": null,
+              "rname.colour": "labelColor",
+              "rsub.colour": "secondaryLabelColor"
+            },
+            "selected": {
+              "rrow.background": "alfredSelectedResultBackgroundColor",
+              "rname.colour": "alfredSelectedResultTextColor",
+              "rsub.colour": "alfredSelectedResultTextColor"
+            },
+            "root": {
+              "id": "rrow",
+              "type": "view",
+              "layout": "border",
+              "padding": 8,
+              "spacing": 10,
+              "cornerradius": 8,
+              "components": [
+                {
+                  "id": "rchip",
+                  "type": "view",
+                  "cornerradius": 6,
+                  "border": {
+                    "width": 1,
+                    "colour": "separatorColor"
+                  },
+                  "constraints": {
+                    "region": "left",
+                    "size": {
+                      "width": 28,
+                      "height": 28
+                    },
+                    "position": "centre"
+                  }
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "direction": "vertical",
+                  "constraints": {
+                    "region": "centre",
+                    "position": "left",
+                    "stretch": "horizontal"
+                  },
+                  "components": [
+                    {
+                      "id": "rname",
+                      "type": "label",
+                      "font": {
+                        "weight": "medium"
+                      },
+                      "constraints": {
+                        "position": "left",
+                        "stretch": "horizontal"
+                      }
+                    },
+                    {
+                      "id": "rsub",
+                      "type": "label",
+                      "font": {
+                        "size": "small"
+                      },
+                      "colour": "secondaryLabelColor",
+                      "constraints": {
+                        "position": "left",
+                        "stretch": "horizontal"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "data": {
+            "src": []
+          },
+          "events": [
+            {
+              "triggers": [
+                "doubleclicked"
+              ],
+              "action": {
+                "type": "script",
+                "src": "scripts/ui",
+                "args": [
+                  "edit",
+                  "{value:list.selected.uid}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "view",
+          "layout": "inline",
+          "direction": "vertical",
+          "spacing": 10,
+          "constraints": {
+            "region": "bottom"
+          },
+          "components": [
+            {
+              "type": "view",
+              "layout": "inline",
+              "direction": "horizontal",
+              "spacing": 8,
+              "constraints": {
+                "position": "right"
+              },
+              "components": [
+                {
+                  "id": "pastebtn",
+                  "type": "button",
+                  "text": "Paste JSON…",
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": {
+                        "type": "json",
+                        "src": {
+                          "sheet": {
+                            "id": "import",
+                            "closeonescape": true,
+                            "root": "{file:components/import-sheet.json}"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "editbtn",
+                  "type": "button",
+                  "text": "Edit selected",
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/ui",
+                        "args": [
+                          "edit",
+                          "{value:list.selected.uid}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "removebtn",
+                  "type": "button",
+                  "text": "Remove selected",
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/ui",
+                        "args": [
+                          "remove",
+                          "{value:list.selected.uid}"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "label",
+              "text": "Add a colour",
+              "font": {
+                "weight": "semibold"
+              },
+              "constraints": {
+                "position": "left",
+                "stretch": "horizontal"
+              }
+            },
+            {
+              "type": "view",
+              "layout": "flex",
+              "rows": 2,
+              "cols": 3,
+              "spacing": 8,
+              "components": [
+                {
+                  "id": "preview",
+                  "type": "view",
+                  "cornerradius": 6,
+                  "border": {
+                    "width": 1,
+                    "colour": "separatorColor"
+                  },
+                  "constraints": {
+                    "grid": {
+                      "col": 0,
+                      "row": 0
+                    },
+                    "size": {
+                      "width": 26,
+                      "height": 26
+                    },
+                    "position": "centre"
+                  }
+                },
+                {
+                  "id": "cname",
+                  "type": "textfield",
+                  "placeholder": "Colour name, e.g. Ochre",
+                  "constraints": {
+                    "grid": {
+                      "col": 1,
+                      "row": 0,
+                      "colweight": 1,
+                      "rowweight": 0
+                    }
+                  },
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": "{file:actions/add.json}"
+                    }
+                  ]
+                },
+                {
+                  "id": "chex",
+                  "type": "textfield",
+                  "placeholder": "#e64626",
+                  "constraints": {
+                    "grid": {
+                      "col": 2,
+                      "row": 0
+                    },
+                    "size": {
+                      "width": 120
+                    }
+                  },
+                  "events": [
+                    {
+                      "triggers": [
+                        "typingstopped"
+                      ],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/ui",
+                        "async": true,
+                        "args": [
+                          "preview",
+                          "{value:chex.text}"
+                        ]
+                      }
+                    },
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": "{file:actions/add.json}"
+                    }
+                  ]
+                },
+                {
+                  "id": "cgroup",
+                  "type": "textfield",
+                  "placeholder": "Group (optional)",
+                  "constraints": {
+                    "grid": {
+                      "col": 1,
+                      "row": 1,
+                      "colweight": 1,
+                      "rowweight": 0
+                    }
+                  },
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": "{file:actions/add.json}"
+                    }
+                  ]
+                },
+                {
+                  "id": "addbtn",
+                  "type": "button",
+                  "text": "Add",
+                  "constraints": {
+                    "grid": {
+                      "col": 2,
+                      "row": 1
+                    },
+                    "position": "right"
+                  },
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "action": "{file:actions/add.json}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "status",
+              "type": "label",
+              "text": "",
+              "colour": "secondaryLabelColor",
+              "font": {
+                "size": "small"
+              },
+              "constraints": {
+                "position": "left",
+                "stretch": "horizontal"
+              }
+            },
+            {
+              "type": "view",
+              "layout": "border",
+              "components": [
+                {
+                  "id": "deletebrand",
+                  "type": "button",
+                  "text": "Delete brand",
+                  "hidden": true,
+                  "constraints": {
+                    "region": "left"
+                  },
+                  "events": [
+                    {
+                      "triggers": [
+                        "actioned"
+                      ],
+                      "confirm": {
+                        "message": "Delete this brand?",
+                        "informativetext": "It moves to the Bin, so you can put it back from there.",
+                        "confirmbuttontext": "Delete"
+                      },
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/ui",
+                        "args": [
+                          "delete"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "view",
+                  "layout": "inline",
+                  "direction": "horizontal",
+                  "spacing": 8,
+                  "constraints": {
+                    "region": "right"
+                  },
+                  "components": [
+                    {
+                      "id": "cancelbtn",
+                      "type": "button",
+                      "text": "Cancel",
+                      "events": [
+                        {
+                          "triggers": [
+                            "actioned"
+                          ],
+                          "action": {
+                            "type": "function",
+                            "src": "main",
+                            "args": "close"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "savebtn",
+                      "type": "button",
+                      "text": "Save brand",
+                      "shortcut": "⌘↩",
+                      "events": [
+                        {
+                          "triggers": [
+                            "actioned"
+                          ],
+                          "action": {
+                            "type": "script",
+                            "src": "scripts/ui",
+                            "args": [
+                              "save",
+                              "{value:brand_name.text}",
+                              "{value:cname.text}",
+                              "{value:chex.text}",
+                              "{value:cgroup.text}"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

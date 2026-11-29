@@ -1,0 +1,121 @@
+{
+  "type": "view",
+  "layout": "inline",
+  "direction": "vertical",
+  "padding": 20,
+  "spacing": 10,
+  "constraints": {
+    "size": {
+      "width": 500
+    }
+  },
+  "components": [
+    {
+      "type": "label",
+      "text": "Paste JSON",
+      "font": {
+        "size": "large",
+        "weight": "bold"
+      },
+      "constraints": {
+        "position": "left",
+        "stretch": "horizontal"
+      }
+    },
+    {
+      "type": "label",
+      "text": "A brand file ({\"name\": \"Acme\", \"colours\": [{\"name\": \"Red\", \"hex\": \"#d62828\"}]}), a list of colours, or a simple {\"Red\": \"#d62828\"} map. Colours are added to the list; one with the same name is replaced.",
+      "colour": "secondaryLabelColor",
+      "linebreak": "wordwrap",
+      "selectable": false,
+      "constraints": {
+        "position": "left",
+        "stretch": "horizontal"
+      }
+    },
+    {
+      "id": "jsontext",
+      "type": "textarea",
+      "text": "",
+      "editable": true,
+      "bordertype": "bezel",
+      "disableallsubstitutions": true,
+      "font": {
+        "monospaced": true
+      },
+      "constraints": {
+        "size": {
+          "height": 180
+        },
+        "stretch": "horizontal"
+      }
+    },
+    {
+      "id": "importstatus",
+      "type": "label",
+      "text": "",
+      "colour": "secondaryLabelColor",
+      "font": {
+        "size": "small"
+      },
+      "linebreak": "wordwrap",
+      "constraints": {
+        "position": "left",
+        "stretch": "horizontal"
+      }
+    },
+    {
+      "type": "view",
+      "layout": "inline",
+      "direction": "horizontal",
+      "spacing": 8,
+      "constraints": {
+        "position": "right"
+      },
+      "components": [
+        {
+          "id": "importcancel",
+          "type": "button",
+          "text": "Cancel",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": {
+                "type": "json",
+                "src": {
+                  "sheet": {
+                    "close": "import"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "importgo",
+          "type": "button",
+          "text": "Import",
+          "shortcut": "⌘↩",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": {
+                "type": "script",
+                "src": "scripts/ui",
+                "args": [
+                  "import",
+                  "{value:jsontext.text}",
+                  "{value:brand_name.text}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

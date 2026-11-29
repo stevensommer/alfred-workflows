@@ -5,7 +5,7 @@ A collection of [Alfred 6](https://www.alfredapp.com/) workflows, distributed th
 | Workflow | Keyword | What it does |
 | -------- | ------- | ------------ |
 | [UTC Now](workflows/utc-now/README.md) | `utc` | Shows the current UTC date and time (live); copy or paste any row |
-| [Brand Colours](workflows/brand-colours/README.md) | `brand` | Search brand colours by name and copy the hex value; University of Sydney built in, add your own brands |
+| [Brand Colours](workflows/brand-colours/README.md) | `brand` | Search brand colours by name and copy the hex value; add your brands in a built-in editor window |
 
 Alfred needs the Powerpack to run workflows.
 

@@ -2,10 +2,10 @@
 // Brand Colours - Alfred Script Filter. Prints Alfred JSON listing every brand colour;
 // Alfred itself filters the list as you type (name, hex, group or brand, via each item's "match").
 //
-// Brands are JSON files (see brands/_template.json), read from two places:
-//   <workflow>/brands/*.json                bundled with the workflow
-//   <alfred_workflow_data>/brands/*.json    yours; survives updates, wins on the same "id"
-// Files whose name starts with "_" or "." are ignored.
+// Brands are JSON files in <alfred_workflow_data>/brands/ (survives updates). The editor window
+// (brands.alfredui) writes them, so nobody has to touch JSON; a brand's id is its file name.
+// Files whose name starts with "_" or "." are ignored. A fresh install has none: the list then
+// offers to set up the first brand.
 ObjC.import('AppKit');
 
 const env = ObjC.deepUnwrap($.NSProcessInfo.processInfo.environment);
@@ -40,29 +40,26 @@ function normaliseHex(v) {
 }
 
 function loadBrands() {
-  const byId = {};
-  [workflowRoot + '/brands', dataDir + '/brands'].forEach(function (dir) {
-    list(dir).forEach(function (file) {
-      if (!/\.json$/i.test(file) || /^[_.]/.test(file)) return;
-      try {
-        const b = JSON.parse(readText(dir + '/' + file));
-        if (!Array.isArray(b.colours)) throw new Error('"colours" must be a list');
-        const id = String(b.id || file.replace(/\.json$/i, '')).trim();
-        const colours = [];
-        b.colours.forEach(function (c, i) {
-          const hex = normaliseHex(c.hex);
-          if (!hex || !c.name) { problems.push(file + ': colour ' + (i + 1) + ' needs a name and a hex like #aabbcc'); return; }
-          colours.push({ name: String(c.name), hex: hex, group: c.group ? String(c.group) : '' });
-        });
-        byId[id] = { id: id, name: String(b.name || id), colours: colours };
-      } catch (e) {
-        problems.push(file + ': ' + e.message);
-      }
-    });
+  const dir = dataDir + '/brands';
+  const brands = [];
+  list(dir).forEach(function (file) {
+    if (!/\.json$/i.test(file) || /^[_.]/.test(file)) return;
+    try {
+      const b = JSON.parse(readText(dir + '/' + file));
+      if (!Array.isArray(b.colours)) throw new Error('"colours" must be a list');
+      const id = file.replace(/\.json$/i, '');
+      const colours = [];
+      b.colours.forEach(function (c, i) {
+        const hex = normaliseHex(c.hex);
+        if (!hex || !c.name) { problems.push(file + ': colour ' + (i + 1) + ' needs a name and a hex like #aabbcc'); return; }
+        colours.push({ name: String(c.name), hex: hex, group: c.group ? String(c.group) : '' });
+      });
+      if (colours.length) brands.push({ id: id, name: String(b.name || id), colours: colours });
+    } catch (e) {
+      problems.push(file + ': ' + e.message);
+    }
   });
-  return Object.keys(byId).map(function (k) { return byId[k]; })
-    .filter(function (b) { return b.colours.length > 0; })
-    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return brands.sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
 // Rounded colour square, drawn once per hex and cached.
@@ -146,15 +143,38 @@ function run() {
     });
   });
 
-  items.push({
-    title: 'Add or edit brands…',
-    subtitle: 'Open your brands folder (one JSON file per brand)',
-    match: 'add edit manage brands folder',
-    arg: '',
-    variables: { kind: 'manage' },
-    mods: { cmd: { valid: false, subtitle: 'Press ↩ to open the folder' }, alt: { valid: false, subtitle: 'Press ↩ to open the folder' } },
-    valid: true
-  });
+  const noMods = { cmd: { valid: false, subtitle: 'Press ↩ to open the editor' }, alt: { valid: false, subtitle: 'Press ↩ to open the editor' } };
+  if (brands.length === 0) {
+    items.push({
+      title: 'Set up your first brand',
+      subtitle: 'No brand colours yet  ·  ↩ name your brand and add its colours',
+      arg: '',
+      variables: { kind: 'manage' },
+      mods: noMods,
+      valid: true
+    });
+  } else {
+    brands.forEach(function (b) {
+      items.push({
+        title: 'Edit ' + b.name + '…',
+        subtitle: b.colours.length + (b.colours.length === 1 ? ' colour' : ' colours') + '  ·  add, change or remove colours, or delete the brand',
+        match: 'edit manage brand ' + b.name,
+        arg: b.id,
+        variables: { kind: 'manage' },
+        mods: noMods,
+        valid: true
+      });
+    });
+    items.push({
+      title: 'Add a brand…',
+      subtitle: 'Open the editor to add another brand',
+      match: 'add new brand manage',
+      arg: '',
+      variables: { kind: 'manage' },
+      mods: noMods,
+      valid: true
+    });
+  }
 
   return JSON.stringify({ variables: { kind: 'copy' }, items: items });
 }

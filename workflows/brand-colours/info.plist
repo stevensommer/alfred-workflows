@@ -239,25 +239,19 @@
 		<dict>
 			<key>config</key>
 			<dict>
-				<key>concurrently</key>
-				<false/>
-				<key>escaping</key>
-				<integer>102</integer>
-				<key>script</key>
-				<string>/bin/bash ./scripts/manage.sh</string>
-				<key>scriptargtype</key>
+				<key>launchmode</key>
 				<integer>1</integer>
-				<key>scriptfile</key>
-				<string></string>
-				<key>type</key>
-				<integer>0</integer>
+				<key>path</key>
+				<string>brands.alfredui</string>
+				<key>stackview</key>
+				<false/>
 			</dict>
 			<key>type</key>
-			<string>alfred.workflow.action.script</string>
+			<string>alfred.workflow.userinterface.alfredui</string>
 			<key>uid</key>
 			<string>787E66A7-A934-4EB4-A09B-B95BF0D15A1C</string>
 			<key>version</key>
-			<integer>2</integer>
+			<integer>1</integer>
 		</dict>
 		<dict>
 			<key>config</key>
@@ -328,7 +322,7 @@ Opt+Return: copy rgb()
 Cmd+C: copy hex
 Cmd+L: large type
 
-University of Sydney is built in. Choose 'Add or edit brands…' to add your own brands (one JSON file each).</string>
+The first time, Brand Colours opens a window to set up your first brand: name it, then add each colour with its hex value. Use 'Add a brand…' or 'Edit …' in the list to change brands later.</string>
 	<key>uidata</key>
 	<dict>
 		<key>0FD896BD-C3E6-404F-BC1D-F06E69A46BF3</key>

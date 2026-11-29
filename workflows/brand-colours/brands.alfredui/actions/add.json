@@ -1,0 +1,5 @@
+{
+  "type": "script",
+  "src": "scripts/ui",
+  "args": ["add", "{value:cname.text}", "{value:chex.text}", "{value:cgroup.text}"]
+}
