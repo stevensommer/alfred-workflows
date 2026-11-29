@@ -18,6 +18,23 @@ Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skil
 
 Releases live in one repo; each workflow has its own tag prefix, so the updater must filter the release list by prefix (never `/releases/latest`).
 
+### Update check cache
+
+`lib/update.sh` caches the latest known release in `latest-release` inside the workflow's cache folder (`~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/<bundle id>/`, i.e. `$alfred_workflow_cache`).
+
+- **TTL is 24 hours on purpose** (`CACHE_TTL` in `lib/update.sh`; keep it that way). The check never blocks: a stale cache is refreshed in a detached background process, and the row is built from whatever is cached.
+- **Consequence:** an installed copy can take up to 24 hours to notice a new release. A check made just before a release (for example while testing) will say "no update" until the cache expires.
+- **To test an update immediately**, delete the cache file, then type the workflow keyword and wait 2-3 seconds for the background refresh (the first run shows nothing, a later run shows the row):
+
+  ```bash
+  rm ~/Library/Caches/com.runningwithcrayons.Alfred/Workflow\ Data/<bundle id>/latest-release
+  ```
+
+- The update row only appears when the cached release is newer than `$alfred_workflow_version` (the `version` in `info.plist`), so bump the plist version for every release.
+- The update row's Return action is routed by a Conditional on `{var:kind}`: the script filter sets `kind` to `copy` for every row and `update` on the update row. Workflows that add the updater need the same Conditional and a Run Script object calling `update.sh install "$1"`.
+
+Verified end to end in Alfred with 1.0.0 → 1.0.1: the update row appears, Return downloads the release and opens Alfred's import dialog, and the new version replaces the old one.
+
 ## Agent skills
 
 ### Issue tracker
