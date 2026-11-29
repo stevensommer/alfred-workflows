@@ -6,6 +6,7 @@ A collection of [Alfred 6](https://www.alfredapp.com/) workflows, distributed th
 | -------- | ------- | ------------ |
 | [UTC Now](workflows/utc-now/README.md) | `utc` | Shows the current UTC date and time (live); copy or paste any row |
 | [Brand Colours](workflows/brand-colours/README.md) | `brand` | Search brand colours by name and copy the hex value; add your brands in a built-in editor window |
+| [GST calculator](workflows/gst-calculator/README.md) | `gst` | Split a price into ex-GST, GST and total (10% GST); add `inc` or `ex` after the amount |
 
 Alfred needs the Powerpack to run workflows.
 
@@ -45,7 +46,7 @@ To check right now, delete the workflow's cache file, type the keyword once, wai
 rm ~/Library/Caches/com.runningwithcrayons.Alfred/Workflow\ Data/<bundle id>/latest-release
 ```
 
-Bundle IDs: UTC Now is `utc-now.sommer.co`, Brand Colours is `brand-colours.sommer.co`. Other workflows use the `bundleid` in their `workflows/<name>/info.plist`.
+Bundle IDs: UTC Now is `utc-now.sommer.co`, Brand Colours is `brand-colours.sommer.co`, GST calculator is `co.sommer.gstcalc`. Other workflows use the `bundleid` in their `workflows/<name>/info.plist`.
 
 The row also only appears if the release version is higher than the installed version. If you get the same version again, there is nothing to update.
 
