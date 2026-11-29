@@ -1,0 +1,39 @@
+name: CI
+
+# Everything runs on ubuntu-latest in ONE job: macOS runners cost 10x the minutes, and
+# each extra job rounds up to a whole billed minute. scripts/check.sh and scripts/build.sh
+# work on Linux because lib/plist.sh falls back to python3 when plutil is missing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Plists, versions, bundle IDs, updater symlink, and dist/ matching the sources.
+      - name: Repo checks
+        run: scripts/check.sh
+
+      # shellcheck is preinstalled on the runner image; options live in .shellcheckrc.
+      - name: ShellCheck
+        run: find lib scripts workflows -name '*.sh' -type f -print0 | xargs -0 shellcheck
+
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/v${ACTIONLINT_VERSION}/scripts/download-actionlint.bash" \
+            | bash -s -- "${ACTIONLINT_VERSION}" "$RUNNER_TEMP"
+          "$RUNNER_TEMP/actionlint" -color

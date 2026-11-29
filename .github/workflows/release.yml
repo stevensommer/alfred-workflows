@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-latest   # build.sh uses plutil
+    runs-on: ubuntu-latest   # macOS runners are 10x the minutes; lib/plist.sh replaces plutil
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +27,8 @@ jobs:
         run: |
           plist="workflows/${{ steps.tag.outputs.folder }}/info.plist"
           [ -f "$plist" ] || { echo "no workflow folder for tag"; exit 1; }
-          actual="$(plutil -extract version raw -o - "$plist")"
+          . lib/plist.sh
+          actual="$(plist_get "$plist" version)"
           [ "$actual" = "${{ steps.tag.outputs.version }}" ] || { echo "tag version ${{ steps.tag.outputs.version }} != info.plist version $actual"; exit 1; }
 
       - name: Build
@@ -37,6 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="$(plutil -extract name raw -o - "workflows/${{ steps.tag.outputs.folder }}/info.plist")"
+          . lib/plist.sh
+          name="$(plist_get "workflows/${{ steps.tag.outputs.folder }}/info.plist" name)"
           gh release create "$GITHUB_REF_NAME" "dist/$name.alfredworkflow" \
             --title "$name ${{ steps.tag.outputs.version }}" --generate-notes

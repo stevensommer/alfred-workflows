@@ -22,6 +22,8 @@ date_only="${weekday} ${day} ${month} ${year}"
 export UPDATE_REPO="stevensommer/alfred-workflows"
 export UPDATE_TAG_PREFIX="utc-now-v"
 update_item=""
+# alfred_workflow_version is set by Alfred at run time
+# shellcheck disable=SC2154
 if update_line="$("$(dirname "$0")/update.sh" check 2>/dev/null)" && [ -n "$update_line" ]; then
   new_version="${update_line%%$'\t'*}"
   new_url="${update_line#*$'\t'}"
