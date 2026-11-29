@@ -2,6 +2,8 @@
 
 Workflows for Alfred 6. Workflow UIs are built mainly with the `/alfred-ui` skill (`.alfredui` bundles / `ui.json`).
 
+`README.md` is the user-facing install, update and troubleshooting guide; keep it in step with changes to the update flow or cache behaviour documented below.
+
 ## Layout
 
 - `workflows/<name>/`: unpacked workflow source (`info.plist`, `icon.png`, `scripts/`, any `.alfredui` bundles). This is the source of truth; edit here.
