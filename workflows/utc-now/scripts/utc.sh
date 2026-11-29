@@ -50,7 +50,7 @@ cat <<EOF
 ${update_item}
     {
       "title": "${full}",
-      "subtitle": "Current UTC date and time  ·  ↩ copy  ·  ⌘↩ paste into frontmost app",
+      "subtitle": "Current UTC date and time (live)  ·  ↩ copy  ·  ⌘↩ paste into frontmost app",
       "arg": "${full}",
       "text": { "copy": "${full}", "largetype": "${full}" },
       "valid": true
