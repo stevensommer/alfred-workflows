@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "alfred-ui": {
+      "source": "Hemmingsson/alfred-ui-skill",
+      "commit": "3196dca4623436b4b636e49345df8c8642911719",
+      "sourceType": "github",
+      "skillPath": "skills/alfred-ui/SKILL.md",
+      "computedHash": "a75152a4e640aa545d0bb906da0513edff00ba6937aa4abfd7093925b67b543f"
+    }
+  }
+}

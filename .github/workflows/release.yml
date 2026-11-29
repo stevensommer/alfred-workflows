@@ -1,0 +1,42 @@
+name: Release workflow
+
+# Tags look like <workflow-folder>-v<version>, e.g. utc-now-v1.0.0.
+# Create them with scripts/release.sh.
+on:
+  push:
+    tags:
+      - "*-v[0-9]*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest   # build.sh uses plutil
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out workflow and version from the tag
+        id: tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          echo "folder=${tag%-v*}" >> "$GITHUB_OUTPUT"
+          echo "version=${tag##*-v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag matches info.plist
+        run: |
+          plist="workflows/${{ steps.tag.outputs.folder }}/info.plist"
+          [ -f "$plist" ] || { echo "no workflow folder for tag"; exit 1; }
+          actual="$(plutil -extract version raw -o - "$plist")"
+          [ "$actual" = "${{ steps.tag.outputs.version }}" ] || { echo "tag version ${{ steps.tag.outputs.version }} != info.plist version $actual"; exit 1; }
+
+      - name: Build
+        run: scripts/build.sh "${{ steps.tag.outputs.folder }}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="$(plutil -extract name raw -o - "workflows/${{ steps.tag.outputs.folder }}/info.plist")"
+          gh release create "$GITHUB_REF_NAME" "dist/$name.alfredworkflow" \
+            --title "$name ${{ steps.tag.outputs.version }}" --generate-notes
