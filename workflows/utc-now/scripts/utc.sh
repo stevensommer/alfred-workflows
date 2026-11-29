@@ -8,7 +8,8 @@ export LC_ALL=C
 
 # Take ONE snapshot of the clock so every row shows the same second.
 # Fields are separated by "|" and split into variables below.
-IFS='|' read -r weekday day month year time iso epoch <<< "$(date -u '+%A|%-d|%B|%Y|%H:%M:%S|%Y-%m-%dT%H:%M:%SZ|%s')"
+now="$(date -u '+%A|%-d|%B|%Y|%H:%M:%S|%Y-%m-%dT%H:%M:%SZ|%s')"
+IFS='|' read -r weekday day month year time iso epoch <<< "${now}"
 
 # Local time (uses the Mac's own time zone) for easy comparison with UTC
 local_now="$(date '+%A %-d %B %Y, %H:%M:%S %Z')"
@@ -24,7 +25,7 @@ export UPDATE_TAG_PREFIX="utc-now-v"
 update_item=""
 # alfred_workflow_version is set by Alfred at run time
 # shellcheck disable=SC2154
-if update_line="$("$(dirname "$0")/update.sh" check 2>/dev/null)" && [ -n "$update_line" ]; then
+if update_line="$("$(dirname "$0")/update.sh" check 2>/dev/null)" && [[ -n "${update_line}" ]]; then
   new_version="${update_line%%$'\t'*}"
   new_url="${update_line#*$'\t'}"
   update_item=$(cat <<ITEM
